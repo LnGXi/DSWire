@@ -1,0 +1,38 @@
+# DSWire Default Profile — Native + Subtle Audio Overlay
+# Tuned to add subtle footsteps, dialogue chest resonance, and environmental
+# micro-textures on top of games with native DualSense haptics.
+
+name = "Default Overlay"
+description = "Subtle dialogue & footsteps overlay for wired USB DualSense"
+
+[dsp]
+# Mandatory VCM DC-protection high-pass filter (cannot go below 20.0 Hz)
+hpf_hz = 20.0
+
+# Low-pass filter cutoff (160–220 Hz recommended; cuts harsh treble)
+lpf_hz = 180.0
+
+# Dynamics compressor intensity (0.0 = bypass, 1.0 = maximum detail boost & peak control)
+compress = 0.6
+
+# Downward compression threshold in dBFS (tames loud explosions)
+threshold_db = -20.0
+
+# Downward compression ratio at compress = 1.0 (e.g., 4.0 => 4:1)
+ratio = 4.0
+
+# Maximum upward boost in dB for quiet micro-details at compress = 1.0
+upward_boost_db = 12.0
+
+# Noise floor in dBFS below which upward boost tapers smoothly to 0 dB
+noise_floor_db = -56.0
+
+# Compressor envelope follower attack / release in milliseconds
+attack_ms = 5.0
+release_ms = 85.0
+
+# Output overlay gain (0.0 to 2.0; 0.35 recommended for hybrid native overlay)
+gain = 0.35
+
+# Mandatory VCM soft-limiter ceiling (strictly clamped to <= 0.95)
+limiter_ceiling = 0.95
