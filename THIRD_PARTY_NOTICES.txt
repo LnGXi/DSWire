@@ -1,0 +1,5 @@
+DSWire references design concepts from the following MIT-licensed open-source projects:
+- DSZ (MaximumFreak/dsz) - MIT License
+- DualSenseY-v2 (WujekFoliarz/DualSenseY-v2) - MIT License
+- dsz-usb-audio (Yugalmg/dsz-usb-audio) - MIT License
+No GPL-licensed components are included.
