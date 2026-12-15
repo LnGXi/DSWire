@@ -67,7 +67,7 @@ export const PresetsPage: React.FC<PresetsPageProps> = ({
       {/* Top Action Bar */}
       <div className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <h2 className="text-base font-semibold text-white/95">精选配置库</h2>
+          <h2 className="text-base font-semibold text-white/95">预设库</h2>
           {notice && (
             <span
               className={`rounded-full px-3 py-0.5 text-xs ${
@@ -95,7 +95,7 @@ export const PresetsPage: React.FC<PresetsPageProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#101217] px-3 py-1.5 text-xs text-white/80 hover:border-white/25 hover:text-white transition-colors"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>导入 JSON</span>
+            <span>导入配置 (JSON)</span>
           </button>
           <button
             type="button"

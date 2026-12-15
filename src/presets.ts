@@ -1,63 +1,103 @@
 import { AudioBoostParams, HapticPreset, SWEET_SPOT_PARAMS } from "./types";
 
+export interface BoostStylePreset {
+  id: string;
+  label: string;
+  subtitle: string;
+  params: AudioBoostParams;
+}
+
+export const BOOST_STYLES: BoostStylePreset[] = [
+  {
+    id: "balanced",
+    label: "均衡沉浸",
+    subtitle: "默认甜点",
+    params: { ...SWEET_SPOT_PARAMS },
+  },
+  {
+    id: "shooter",
+    label: "射击冲击",
+    subtitle: "清脆瞬态",
+    params: {
+      gain: 1.05,
+      lpf: 155.0,
+      compress: 0.6,
+      sustain: 0.02,
+      texture: 0.0,
+    },
+  },
+  {
+    id: "cinema",
+    label: "影院低频",
+    subtitle: "厚重长震",
+    params: {
+      gain: 1.25,
+      lpf: 195.0,
+      compress: 0.5,
+      sustain: 0.14,
+      texture: 0.0,
+    },
+  },
+];
+
 export const BUILTIN_PRESETS: HapticPreset[] = [
   {
     id: "tlou2-native",
-    name: "最后生还者 2 · 沉浸原生",
-    gameTag: "原生增强",
-    description: "保留细腻原生波形，让拉弓、枪械后坐与雨滴反馈更饱满清晰。",
+    name: "最后生还者 2",
+    gameTag: "原生 APO · +6.0 dB",
+    description: "贴合原生细腻波形，拉弓、枪械后坐与环境震动饱满且不震手。",
     mode: "apo",
     apoGainDb: 6.0,
   },
   {
-    id: "gow-heavy",
-    name: "战神 · 重击强化",
-    gameTag: "原生增强",
-    description: "放大斧头挥砍、格挡弹反与处决的厚重冲击感，拳拳到肉。",
+    id: "gow-spidey",
+    name: "战神 / 蜘蛛侠",
+    gameTag: "原生 APO · +9.0 dB",
+    description: "显著强化近战重击、格挡弹反与处决冲击感，拳拳到肉。",
     mode: "apo",
     apoGainDb: 9.0,
   },
   {
     id: "cp2077-vehicle",
-    name: "赛博朋克 2077 · 载具低频",
-    gameTag: "通用低频",
-    description: "强化引擎轰鸣、爆炸冲击与夜之城低音节拍的握把共鸣。",
+    name: "赛博朋克 2077",
+    gameTag: "非原生 · 音频转震动",
+    description: "强化载具引擎轰鸣、爆炸冲击与夜之城低频共鸣。",
     mode: "boost",
     boostParams: {
-      gain: 1.15,
-      lpf: 175.0,
-      compress: 0.6,
-      sustain: 0.08,
+      gain: 1.2,
+      lpf: 190.0,
+      compress: 0.55,
+      sustain: 0.12,
       texture: 0.0,
     },
   },
   {
     id: "fps-crisp",
-    name: "FPS 通用 · 清脆枪感",
-    gameTag: "通用低频",
-    description: "压制背景持续底噪，只保留利落的开火与爆炸瞬态震感。",
+    name: "FPS 射击通用",
+    gameTag: "非原生 · 音频转震动",
+    description: "抑制持续背景杂音，聚焦枪械后坐力与手雷瞬态冲击。",
     mode: "boost",
     boostParams: {
-      gain: 1.0,
+      gain: 1.05,
       lpf: 155.0,
-      compress: 0.55,
-      sustain: 0.03,
+      compress: 0.6,
+      sustain: 0.02,
       texture: 0.0,
     },
   },
   {
     id: "gentle-comfort",
-    name: "柔和护手 · 轻度增强",
-    gameTag: "原生增强",
-    description: "温和提升握持质感而不震手，适合长时间连续剧情游玩。",
+    name: "轻度护手模式",
+    gameTag: "原生 APO · +3.0 dB",
+    description: "温和放大握持触感，长时间连续游玩依然轻松舒适。",
     mode: "apo",
-    apoGainDb: 3.5,
+    apoGainDb: 3.0,
   },
   {
     id: "max-impact",
-    name: "全开满血 · 极致冲击",
-    gameTag: "原生增强",
-    description: "释放 3/4 声道满血推力，专为动作大作与竞速撞击打造。",
+    name: "满血冲击模式",
+    gameTag: "原生 APO · +12.0 dB",
+    description: "释放 3/4 声道最大推力，适合竞速撞击与高强度动作大作。",
     mode: "apo",
     apoGainDb: 12.0,
   },
@@ -109,10 +149,30 @@ export function parseImportedPresetJson(rawText: string): HapticPreset {
   const boostParams: AudioBoostParams | undefined =
     mode === "boost"
       ? {
-          gain: clampNumber(Number(rawBoost.gain ?? SWEET_SPOT_PARAMS.gain), 0.1, 2.0, SWEET_SPOT_PARAMS.gain),
-          lpf: clampNumber(Number(rawBoost.lpf ?? SWEET_SPOT_PARAMS.lpf), 80, 300, SWEET_SPOT_PARAMS.lpf),
-          compress: clampNumber(Number(rawBoost.compress ?? SWEET_SPOT_PARAMS.compress), 0, 1, SWEET_SPOT_PARAMS.compress),
-          sustain: clampNumber(Number(rawBoost.sustain ?? SWEET_SPOT_PARAMS.sustain), 0, 1, SWEET_SPOT_PARAMS.sustain),
+          gain: clampNumber(
+            Number(rawBoost.gain ?? SWEET_SPOT_PARAMS.gain),
+            0.1,
+            2.0,
+            SWEET_SPOT_PARAMS.gain
+          ),
+          lpf: clampNumber(
+            Number(rawBoost.lpf ?? SWEET_SPOT_PARAMS.lpf),
+            80,
+            300,
+            SWEET_SPOT_PARAMS.lpf
+          ),
+          compress: clampNumber(
+            Number(rawBoost.compress ?? SWEET_SPOT_PARAMS.compress),
+            0,
+            1,
+            SWEET_SPOT_PARAMS.compress
+          ),
+          sustain: clampNumber(
+            Number(rawBoost.sustain ?? SWEET_SPOT_PARAMS.sustain),
+            0,
+            1,
+            SWEET_SPOT_PARAMS.sustain
+          ),
           texture: clampNumber(Number(rawBoost.texture ?? 0), 0, 2, 0),
         }
       : undefined;
@@ -124,8 +184,8 @@ export function parseImportedPresetJson(rawText: string): HapticPreset {
       typeof parsed.gameTag === "string" && parsed.gameTag.trim()
         ? parsed.gameTag.trim()
         : mode === "apo"
-        ? "导入 · 原生增强"
-        : "导入 · 通用低频",
+        ? `导入 · 原生 APO`
+        : `导入 · 音频转震动`,
     description:
       typeof parsed.description === "string" && parsed.description.trim()
         ? parsed.description.trim()
@@ -137,7 +197,12 @@ export function parseImportedPresetJson(rawText: string): HapticPreset {
   };
 }
 
-function clampNumber(val: number, min: number, max: number, fallback: number): number {
+function clampNumber(
+  val: number,
+  min: number,
+  max: number,
+  fallback: number
+): number {
   if (!Number.isFinite(val)) return fallback;
   return Math.max(min, Math.min(max, val));
 }

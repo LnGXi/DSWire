@@ -24,8 +24,8 @@ import {
 
 const NAV_TABS: { id: NavTab; label: string }[] = [
   { id: "detect", label: "手柄检测" },
-  { id: "enhance", label: "一键增强" },
-  { id: "presets", label: "配置预设" },
+  { id: "enhance", label: "增强中心" },
+  { id: "presets", label: "预设库" },
 ];
 
 export const App: React.FC = () => {
@@ -219,8 +219,19 @@ export const App: React.FC = () => {
           })}
         </nav>
 
-        {/* Right: Compact Hardware Connection Capsule */}
-        <div className="justify-self-end">
+        {/* Right: Compact Hardware & Active Mode Status Capsule */}
+        <div className="justify-self-end flex items-center gap-2">
+          {boostRunning ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff5500]/45 bg-[#ff5500]/15 px-3 py-1 text-[11px] font-medium text-[#ff8547] whitespace-nowrap">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#ff5500] animate-pulse" />
+              音频转震动运行中
+            </span>
+          ) : apoStatus.enabled ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff5500]/45 bg-[#ff5500]/15 px-3 py-1 font-mono text-[11px] font-medium text-[#ff8547] whitespace-nowrap">
+              APO +{apoStatus.gain_db.toFixed(1)}dB
+            </span>
+          ) : null}
+
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#12151C] px-3.5 py-1.5 text-xs">
             <span
               className={`h-2 w-2 rounded-full ${
@@ -231,8 +242,8 @@ export const App: React.FC = () => {
             />
             <span className="text-white/80 whitespace-nowrap">
               {controller.connected
-                ? `已连接 · ${controller.device_name ?? "DualSense"}`
-                : "未连接"}
+                ? `有线已连接 · ${controller.device_name ?? "DualSense"}`
+                : "等待手柄接入"}
             </span>
           </div>
         </div>
