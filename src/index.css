@@ -49,7 +49,7 @@ input[type="range"].hw-slider::-webkit-slider-thumb:hover {
 
 input[type="range"].hw-slider:active::-webkit-slider-thumb {
   transform: scale(1.12);
-  background: #ff5a1f;
+  background: #ff5500;
 }
 
 input[type="range"].hw-slider.hw-slider-sm {
@@ -61,7 +61,6 @@ input[type="range"].hw-slider.hw-slider-sm::-webkit-slider-thumb {
   height: 14px;
 }
 
-/* Subtle dark scrollbar for process dropdown list only */
 .thin-scroll::-webkit-scrollbar {
   width: 5px;
 }

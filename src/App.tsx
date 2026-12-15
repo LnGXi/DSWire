@@ -1,19 +1,35 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Sliders, Waves } from "lucide-react";
-import { DualSenseScene } from "./components/DualSenseScene";
-import { ApoPanel } from "./components/ApoPanel";
-import { AudioBoostPanel } from "./components/AudioBoostPanel";
+import { ControllerDetectPage } from "./components/ControllerDetectPage";
+import { QuickEnhancePage } from "./components/QuickEnhancePage";
+import { PresetsPage } from "./components/PresetsPage";
 import {
+  BUILTIN_PRESETS,
+  loadCustomPresets,
+  saveCustomPresets,
+} from "./presets";
+import {
+  ApoStatus,
+  AudioBoostParams,
+  AudioBoostStatus,
   AudioTelemetry,
-  ConsoleMode,
   ControllerState,
+  EnhanceMode,
+  HapticPreset,
   INITIAL_CONTROLLER_STATE,
+  NavTab,
+  SWEET_SPOT_PARAMS,
 } from "./types";
 
+const NAV_TABS: { id: NavTab; label: string }[] = [
+  { id: "detect", label: "手柄检测" },
+  { id: "enhance", label: "一键增强" },
+  { id: "presets", label: "配置预设" },
+];
+
 export const App: React.FC = () => {
-  const [mode, setMode] = useState<ConsoleMode>("apo");
+  const [activeTab, setActiveTab] = useState<NavTab>("enhance");
   const [controller, setController] = useState<ControllerState>(
     INITIAL_CONTROLLER_STATE
   );
@@ -21,18 +37,69 @@ export const App: React.FC = () => {
     low_peak: 0,
     out_peak: 0,
   });
-  const [audioActive, setAudioActive] = useState<boolean>(false);
+
+  // Shared enhancement state synced between 一键增强 & 配置预设
+  const [mode, setMode] = useState<EnhanceMode>("apo");
+  const [apoStatus, setApoStatus] = useState<ApoStatus>({
+    config_path: "C:\\Program Files\\EqualizerAPO\\config\\config.txt",
+    path_exists: false,
+    enabled: false,
+    gain_db: 6.0,
+    mute_test: false,
+  });
+  const [boostRunning, setBoostRunning] = useState<boolean>(false);
+  const [boostProcess, setBoostProcess] = useState<string>("");
+  const [boostParams, setBoostParams] =
+    useState<AudioBoostParams>(SWEET_SPOT_PARAMS);
+
+  const [customPresets, setCustomPresets] = useState<HapticPreset[]>(() =>
+    loadCustomPresets()
+  );
+  const [activePresetId, setActivePresetId] = useState<string | null>(
+    "tlou2-native"
+  );
+
+  const allPresets = useMemo(
+    () => [...BUILTIN_PRESETS, ...customPresets],
+    [customPresets]
+  );
+
+  const activePresetName = useMemo(() => {
+    const found = allPresets.find((p) => p.id === activePresetId);
+    if (found) return found.name;
+    return mode === "apo" ? "自定义原生增强" : "自定义低频助推";
+  }, [allPresets, activePresetId, mode]);
 
   useEffect(() => {
     let unlistenHid: (() => void) | undefined;
     let unlistenTelemetry: (() => void) | undefined;
 
-    // Fetch initial controller state immediately on mount
     invoke<ControllerState>("get_controller_state")
       .then((initial) => setController(initial))
       .catch(() => {});
 
-    // Subscribe to ~60Hz read-only HID controller state events
+    invoke<ApoStatus>("get_apo_config")
+      .then((res) => {
+        setApoStatus(res);
+        const matched = BUILTIN_PRESETS.find(
+          (p) =>
+            p.mode === "apo" &&
+            p.apoGainDb !== undefined &&
+            Math.abs(p.apoGainDb - res.gain_db) < 0.05
+        );
+        setActivePresetId(matched ? matched.id : null);
+      })
+      .catch(() => {});
+
+    invoke<AudioBoostStatus>("get_audio_status")
+      .then((st) => {
+        setBoostRunning(st.running);
+        setBoostParams(st.params);
+        if (st.process_name) setBoostProcess(st.process_name);
+        if (st.running) setMode("boost");
+      })
+      .catch(() => {});
+
     listen<ControllerState>("controller-state", (event) => {
       setController(event.payload);
     })
@@ -41,7 +108,6 @@ export const App: React.FC = () => {
       })
       .catch(() => {});
 
-    // Subscribe to ~100ms audio boost peak telemetry
     listen<AudioTelemetry>("audio-telemetry", (event) => {
       setTelemetry(event.payload);
     })
@@ -56,70 +122,161 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  const handleBoostStatusChange = useCallback((st: AudioBoostStatus) => {
+    setBoostRunning(st.running);
+    setBoostParams(st.params);
+    if (st.process_name) setBoostProcess(st.process_name);
+  }, []);
+
+  const handleApplyPreset = useCallback(async (preset: HapticPreset) => {
+    setMode(preset.mode);
+    if (preset.mode === "apo") {
+      const gainDb = preset.apoGainDb ?? 6.0;
+      const res = await invoke<ApoStatus>("apply_apo_gain", {
+        enabled: true,
+        gainDb,
+        muteTest: false,
+      });
+      setApoStatus(res);
+      setActivePresetId(preset.id);
+    } else {
+      const params = preset.boostParams ?? SWEET_SPOT_PARAMS;
+      const updated = await invoke<AudioBoostParams>("update_dsp_params", {
+        params,
+      });
+      setBoostParams(updated);
+      setActivePresetId(preset.id);
+    }
+  }, []);
+
+  const handleImportPreset = useCallback(
+    async (preset: HapticPreset) => {
+      const nextCustom = [preset, ...customPresets];
+      setCustomPresets(nextCustom);
+      saveCustomPresets(nextCustom);
+      await handleApplyPreset(preset);
+    },
+    [customPresets, handleApplyPreset]
+  );
+
+  const handleExportCurrent = useCallback(() => {
+    const payload: HapticPreset = {
+      id: `export-${Date.now()}`,
+      name: activePresetName,
+      gameTag: mode === "apo" ? "原生增强" : "通用低频",
+      description:
+        mode === "apo"
+          ? `DSWire 原生 3/4 声道增强 (+${apoStatus.gain_db.toFixed(1)} dB)`
+          : `DSWire 低频助推 (${boostParams.gain.toFixed(2)}x / ${Math.round(boostParams.lpf)}Hz)`,
+      mode,
+      apoGainDb: mode === "apo" ? apoStatus.gain_db : undefined,
+      boostParams: mode === "boost" ? boostParams : undefined,
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `dswire-preset-${mode}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, [activePresetName, mode, apoStatus.gain_db, boostParams]);
+
   return (
-    <main className="h-screen w-screen overflow-hidden flex bg-[#090A0C] text-[#ECEFF4]">
-      {/* Left Viewport (~60%): Three.js 3D DualSense Interactive Stage */}
-      <section className="w-[60%] h-full relative border-r border-white/[0.08]">
-        <DualSenseScene
-          controller={controller}
-          telemetry={telemetry}
-          audioActive={audioActive}
-        />
-      </section>
-
-      {/* Right Control Bay (~40%): Dual-Track Haptic Console */}
-      <aside className="w-[40%] h-full bg-[#0E1014] flex flex-col p-5 gap-4 overflow-hidden">
-        {/* Top Segmented Control */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#090A0C] p-1 grid grid-cols-2 gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setMode("apo")}
-            className={`rounded-lg py-2.5 px-3 flex items-center justify-center gap-2 text-xs font-medium transition-all ${
-              mode === "apo"
-                ? "bg-[#1A1E26] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
-                : "text-white/45 hover:text-white/80"
-            }`}
-          >
-            <Sliders className="h-3.5 w-3.5 text-[#FF5A1F]" />
-            <span>原生增强 (APO)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMode("boost")}
-            className={`rounded-lg py-2.5 px-3 flex items-center justify-center gap-2 text-xs font-medium transition-all ${
-              mode === "boost"
-                ? "bg-[#1A1E26] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
-                : "text-white/45 hover:text-white/80"
-            }`}
-          >
-            <Waves className="h-3.5 w-3.5 text-sky-400" />
-            <span>低频助推 (非原生)</span>
-            {audioActive && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#FF5A1F] animate-pulse" />
-            )}
-          </button>
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#090A0C] text-[#ECEFF4]">
+      {/* Top Navigation Bar */}
+      <header className="h-[60px] shrink-0 border-b border-white/[0.07] bg-[#0C0E12] px-6 grid grid-cols-3 items-center">
+        {/* Left: Minimal Brand Mark */}
+        <div className="flex items-center gap-2.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#ff5500]" />
+          <span className="font-mono text-sm font-bold tracking-[0.14em] text-white">
+            DSWire
+          </span>
         </div>
 
-        {/* Active Console Track */}
-        <div className="flex-1 min-h-0 flex flex-col">
-          {mode === "apo" ? (
-            <ApoPanel />
-          ) : (
-            <AudioBoostPanel
-              telemetry={telemetry}
-              onActiveChange={setAudioActive}
+        {/* Center: 3-Tab Segmented Navigation */}
+        <nav className="justify-self-center inline-flex rounded-xl border border-white/[0.08] bg-[#090A0C] p-1 gap-1">
+          {NAV_TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-4 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  active
+                    ? "bg-[#1C2029] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    : "text-white/45 hover:text-white/80"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: Compact Hardware Connection Capsule */}
+        <div className="justify-self-end">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#12151C] px-3.5 py-1.5 text-xs">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                controller.connected
+                  ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+                  : "bg-white/30"
+              }`}
             />
-          )}
+            <span className="text-white/80 whitespace-nowrap">
+              {controller.connected
+                ? `已连接 · ${controller.device_name ?? "DualSense"}`
+                : "未连接"}
+            </span>
+          </div>
         </div>
+      </header>
 
-        {/* Minimalist hardware safety footer */}
-        <footer className="shrink-0 pt-2 border-t border-white/[0.06] flex items-center justify-between font-mono text-[10px] text-white/30">
-          <span>HID READ-ONLY · ZERO TRIGGER INTERFERENCE</span>
-          <span>v0.2.0</span>
-        </footer>
-      </aside>
-    </main>
+      {/* Centered Single-Page Main Content Area */}
+      <main className="flex-1 min-h-0 overflow-hidden">
+        {activeTab === "detect" && (
+          <ControllerDetectPage
+            controller={controller}
+            telemetry={telemetry}
+            audioActive={boostRunning}
+          />
+        )}
+
+        {activeTab === "enhance" && (
+          <QuickEnhancePage
+            mode={mode}
+            onModeChange={setMode}
+            activePresetName={activePresetName}
+            apoStatus={apoStatus}
+            onApoStatusChange={setApoStatus}
+            onManualTune={() => setActivePresetId(null)}
+            boostRunning={boostRunning}
+            boostProcess={boostProcess}
+            onBoostProcessChange={setBoostProcess}
+            onBoostStatusChange={handleBoostStatusChange}
+            boostParams={boostParams}
+            onBoostParamsChange={setBoostParams}
+            telemetry={telemetry}
+          />
+        )}
+
+        {activeTab === "presets" && (
+          <PresetsPage
+            presets={allPresets}
+            activePresetId={activePresetId}
+            onApplyPreset={handleApplyPreset}
+            onImportPreset={handleImportPreset}
+            onExportCurrent={handleExportCurrent}
+          />
+        )}
+      </main>
+    </div>
   );
 };
 

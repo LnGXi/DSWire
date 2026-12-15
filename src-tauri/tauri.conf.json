@@ -13,11 +13,11 @@
     "windows": [
       {
         "label": "main",
-        "title": "DSWire — DualSense Wired Haptics Console",
-        "width": 1120,
-        "height": 720,
-        "minWidth": 1024,
-        "minHeight": 660,
+        "title": "DSWire",
+        "width": 1080,
+        "height": 700,
+        "minWidth": 960,
+        "minHeight": 640,
         "resizable": true,
         "center": true
       }

@@ -94,7 +94,19 @@ export interface AudioTelemetry {
   out_peak: number;
 }
 
-export type ConsoleMode = "apo" | "boost";
+export type NavTab = "detect" | "enhance" | "presets";
+export type EnhanceMode = "apo" | "boost";
+
+export interface HapticPreset {
+  id: string;
+  name: string;
+  gameTag: string;
+  description: string;
+  mode: EnhanceMode;
+  apoGainDb?: number;
+  boostParams?: AudioBoostParams;
+  custom?: boolean;
+}
 
 /** Converts a 0..255 DualSense stick axis to a signed percentage (-100..+100). */
 export function stickToPercent(raw: number): number {
@@ -112,5 +124,5 @@ export function triggerToPercent(raw: number): number {
 export function formatSignedPct(pct: number): string {
   if (pct > 0) return `+${pct}%`;
   if (pct < 0) return `${pct}%`;
-  return " 0%";
+  return "0%";
 }
