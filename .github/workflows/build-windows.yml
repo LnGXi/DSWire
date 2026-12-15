@@ -4,9 +4,15 @@ on:
   push:
     branches: [main]
     paths:
-      - Cargo.toml
-      - Cargo.lock
+      - package.json
+      - package-lock.json
+      - index.html
+      - vite.config.ts
+      - tsconfig.json
+      - tailwind.config.js
       - src/**
+      - public/**
+      - src-tauri/**
       - .github/workflows/build-windows.yml
   workflow_dispatch:
 
@@ -15,12 +21,28 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build release
-        run: cargo build --release
-      - name: Upload artifact
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri v2 Windows release
+        run: npm run tauri build
+
+      - name: Upload Windows artifacts (portable exe + installers)
         uses: actions/upload-artifact@v4
         with:
           name: dswire-windows
-          path: target/release/dswire.exe
+          path: |
+            src-tauri/target/release/dswire.exe
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
