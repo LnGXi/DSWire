@@ -1,4 +1,8 @@
 /target
+/src-tauri/target
+/node_modules
+/dist
 Cargo.lock.bak
 **/*.rs.bk
 *.pdb
+.DS_Store

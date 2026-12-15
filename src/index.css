@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #090a0c;
+    color: #eceff4;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+/* Precision industrial hardware range slider */
+input[type="range"].hw-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #1d212a;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].hw-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f4f6f9;
+  border: 2px solid #0e1014;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 2px 8px rgba(0, 0, 0, 0.65);
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+input[type="range"].hw-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  background: #ffffff;
+}
+
+input[type="range"].hw-slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+  background: #ff5a1f;
+}
+
+input[type="range"].hw-slider.hw-slider-sm {
+  height: 4px;
+}
+
+input[type="range"].hw-slider.hw-slider-sm::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+}
+
+/* Subtle dark scrollbar for process dropdown list only */
+.thin-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}

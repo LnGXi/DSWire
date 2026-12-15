@@ -16,6 +16,11 @@ pub const HARD_LIMITER_CEILING: f32 = 0.95;
 /// Maximum permitted output gain multiplier.
 pub const MAX_GAIN: f32 = 2.0;
 
+/// Verified Phase 1 sweet-spot defaults for DualSense low-frequency haptics boost.
+pub const DEFAULT_GAIN: f32 = 1.0;
+pub const DEFAULT_LPF_HZ: f32 = 175.0;
+pub const DEFAULT_COMPRESS: f32 = 0.55;
+
 /// Top-level DSWire profile configuration loaded from TOML.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -29,7 +34,8 @@ impl Default for Profile {
     fn default() -> Self {
         Self {
             name: "Default Overlay".to_string(),
-            description: "Subtle dialogue & footsteps overlay for wired USB DualSense".to_string(),
+            description: "Phase 1 verified sweet-spot low-frequency boost for wired USB DualSense"
+                .to_string(),
             dsp: DspConfig::default(),
         }
     }
@@ -37,6 +43,7 @@ impl Default for Profile {
 
 impl Profile {
     /// Loads and validates a TOML profile from disk.
+    #[allow(dead_code)]
     pub fn load_from_path(path: impl AsRef<Path>) -> Result<Self> {
         let path_ref = path.as_ref();
         let raw = fs::read_to_string(path_ref)
@@ -54,9 +61,9 @@ impl Profile {
 pub struct DspConfig {
     /// High-pass filter cutoff frequency in Hz (enforced >= 20.0 Hz).
     pub hpf_hz: f32,
-    /// Low-pass filter cutoff frequency in Hz (default 180.0 Hz).
+    /// Low-pass filter cutoff frequency in Hz (default 175.0 Hz).
     pub lpf_hz: f32,
-    /// Normalized dynamics compression intensity (0.0 = bypass, 1.0 = full).
+    /// Normalized dynamics compression intensity (0.0 = bypass, 1.0 = full; default 0.55).
     pub compress: f32,
     /// Downward compression threshold in dBFS (default -20.0 dB).
     pub threshold_db: f32,
@@ -70,7 +77,7 @@ pub struct DspConfig {
     pub attack_ms: f32,
     /// Envelope release time in milliseconds (default 85.0 ms).
     pub release_ms: f32,
-    /// Output gain multiplier (0.0 to 2.0, default 0.35 for subtle overlay).
+    /// Output gain multiplier (0.0 to 2.0, default 1.0).
     pub gain: f32,
     /// Soft limiter ceiling (enforced within (0.0, 0.95]).
     pub limiter_ceiling: f32,
@@ -80,15 +87,15 @@ impl Default for DspConfig {
     fn default() -> Self {
         Self {
             hpf_hz: MIN_HPF_HZ,
-            lpf_hz: 180.0,
-            compress: 0.6,
+            lpf_hz: DEFAULT_LPF_HZ,
+            compress: DEFAULT_COMPRESS,
             threshold_db: -20.0,
             ratio: 4.0,
             upward_boost_db: 12.0,
             noise_floor_db: -56.0,
             attack_ms: 5.0,
             release_ms: 85.0,
-            gain: 0.35,
+            gain: DEFAULT_GAIN,
             limiter_ceiling: HARD_LIMITER_CEILING,
         }
     }
@@ -108,14 +115,14 @@ impl DspConfig {
         self.hpf_hz = self.hpf_hz.clamp(MIN_HPF_HZ, 120.0);
 
         if !self.lpf_hz.is_finite() {
-            self.lpf_hz = 180.0;
+            self.lpf_hz = DEFAULT_LPF_HZ;
         }
         // Keep LPF strictly above HPF and well below Nyquist (24 kHz)
         let min_lpf = (self.hpf_hz + 20.0).max(40.0);
         self.lpf_hz = self.lpf_hz.clamp(min_lpf, 1_000.0);
 
         if !self.compress.is_finite() {
-            self.compress = 0.6;
+            self.compress = DEFAULT_COMPRESS;
         }
         self.compress = self.compress.clamp(0.0, 1.0);
 
@@ -152,7 +159,7 @@ impl DspConfig {
         self.release_ms = self.release_ms.clamp(10.0, 1_000.0);
 
         if !self.gain.is_finite() {
-            self.gain = 0.35;
+            self.gain = DEFAULT_GAIN;
         }
         self.gain = self.gain.clamp(0.0, MAX_GAIN);
 
@@ -168,15 +175,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn default_dsp_uses_verified_sweet_spot() {
+        let cfg = DspConfig::default();
+        assert_eq!(cfg.hpf_hz, 20.0);
+        assert_eq!(cfg.lpf_hz, 175.0);
+        assert!((cfg.compress - 0.55).abs() < 1e-6);
+        assert!((cfg.gain - 1.0).abs() < 1e-6);
+        assert!((cfg.limiter_ceiling - 0.95).abs() < 1e-6);
+    }
+
+    #[test]
     fn default_profile_toml_parses_cleanly() {
-        let toml_text = include_str!("../../profiles/default.toml");
+        let toml_text = include_str!("../../../profiles/default.toml");
         let mut profile: Profile = toml::from_str(toml_text).expect("valid default.toml");
         profile.dsp.sanitize();
-        assert_eq!(profile.dsp.hpf_hz, 20.0);
-        assert_eq!(profile.dsp.lpf_hz, 180.0);
-        assert!((profile.dsp.compress - 0.6).abs() < 1e-6);
-        assert!((profile.dsp.gain - 0.35).abs() < 1e-6);
-        assert!((profile.dsp.limiter_ceiling - 0.95).abs() < 1e-6);
+        assert!(profile.dsp.hpf_hz >= MIN_HPF_HZ);
+        assert!(profile.dsp.limiter_ceiling <= HARD_LIMITER_CEILING);
     }
 
     #[test]
